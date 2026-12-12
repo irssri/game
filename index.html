@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#090d18" />
+    <title>PROJECT OVERDRIVE</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff402b' d='M2 6h7l7 11L23 6h7L16 29z'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="vignette"></div>
+    <main id="menu">
+      <div id="panel"></div>
+      <footer>
+        <button id="audio" title="Toggle sound"></button>
+        <button id="fullscreen" title="Fullscreen" aria-label="Fullscreen">
+          <svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5" /></svg>
+        </button>
+        <span class="place"
+          ><svg viewBox="0 0 24 24">
+            <path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12Z" />
+            <circle cx="12" cy="10" r="3" /></svg
+          >NOVA CITY <i></i> 2089</span
+        >
+      </footer>
+    </main>
+    <div id="hud" hidden>
+      <div id="health">
+        <b id="level"></b>
+        <div>
+          <div class="meter"><i id="hp"></i></div>
+          <div class="meter"><i id="xp"></i></div>
+        </div>
+        <strong id="life"></strong>
+      </div>
+      <div id="mission"></div>
+      <div id="boss"></div>
+      <button id="pause" title="Pause" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></svg>
+      </button>
+      <canvas id="map" width="320" height="320"></canvas>
+      <div id="alt"></div>
+      <div id="skills"></div>
+      <div id="hint"></div>
+      <div id="markers"></div>
+      <div id="aim"><i></i></div>
+      <div id="toast"></div>
+      <div id="damage"></div>
+      <div id="touch">
+        <div id="stick"><i></i></div>
+        <div id="actions"></div>
+      </div>
+    </div>
+    <div id="loading">
+      <b>PROJECT <em>OVERDRIVE</em></b
+      ><progress></progress>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
