@@ -26,7 +26,7 @@ The game runs in a modern WebGL 2 browser with sound enabled after a gesture. Th
 - The campaign has 12 chapters and 50 objectives. Unlock Lift in chapter 2, Arc in chapter 3 and Warp in chapter 5. Throw cars, cargo and smaller machines. Destroy pylons to disable guards. Break a guardian's shield by killing its tether drones.
 - Gold marks the mission. Red marks enemies. Purple marks eight optional patrols and cyan marks twelve rooftop shards. On later flight routes, beat 2.4 seconds per gate interval for bonus XP.
 - Gain levels to raise health and damage. Dodge fire for five seconds to regenerate health. Each objective saves a checkpoint in the browser's local storage. Shards and optional patrols also save progress. Settings includes a reset option. Progress is specific to the browser and site.
-- In Settings, switch to Low graphics for slower devices, or adjust camera shake, gate assist and look speed. Landscape is recommended on phones.
+- Auto and High graphics add a cinematic pass: HDR bloom, sun shafts through the skyline, filmic grading, lens falloff and grain, with reflective armour and drifting dust. In Settings, switch to Low graphics for slower devices; it draws without the cinematic pass. You can also adjust camera shake, gate assist and look speed. Landscape is recommended on phones.
 
 ## Deploy on GitHub Pages
 
@@ -42,7 +42,7 @@ Use Node 22.12+ or Node 24 and npm in a cloud workspace. Run `npm ci`, then `npm
 
 - `src/game.js`, `src/input.js`, `src/hud.js` handle movement, powers, collisions, saves and UI.
 - `src/story.js` and `src/enemies.js` manage missions, encounters and opponents.
-- `src/hero.js`, `src/city.js`, `src/sky.js`, `src/effects.js` and `src/wind.js` generate the scene. Shadows combine baked street shading and contact projections. The shaders approximate reflections. Impacts damage vehicles, cargo, pylons and surface finishes. Tower structures remain standing.
+- `src/hero.js`, `src/city.js`, `src/sky.js`, `src/effects.js` and `src/wind.js` generate the scene. `src/post.js` renders the cinematic pass, and the sky supplies a reflection map for the metal surfaces. Shadows combine baked street shading and contact projections. The shaders approximate reflections. Impacts damage vehicles, cargo, pylons and surface finishes. Tower structures remain standing.
 - `src/audio.js` synthesizes the adaptive score and effects using Web Audio.
 
 Three.js and the bundled Barlow Condensed, Rajdhani and Space Grotesk fonts are credited in [third-party notices](public/THIRD_PARTY_NOTICES.txt).

@@ -7,6 +7,7 @@ import { createSky } from './sky'
 import { createEffects } from './effects'
 import { createAudio } from './audio'
 import { createGame } from './game'
+import { createPost } from './post'
 const $ = (s) => document.querySelector(s)
 const view = $('#view'),
   menu = $('#menu'),
@@ -32,11 +33,15 @@ const scene = new T.Scene(),
 camera.rotation.order = 'YXZ'
 const audio = createAudio(),
   sound = audio.sound
-const sky = createSky(scene, camera, mobile),
+const sky = createSky(scene, camera, mobile, renderer),
   city = createCity(scene),
   hero = createHero(),
   fx = createEffects(scene)
 const wind = createWind(scene, camera)
+const post = createPost(renderer, scene, camera, sky)
+const buffer = new T.Vector2()
+// Low graphics draws straight to the canvas. Other levels add the cinematic pass.
+const cinematic = () => settings.quality !== 'Low'
 const player = hero.root.position
 scene.add(hero.root)
 let frameCount = 0,
@@ -64,6 +69,8 @@ function resize() {
     ) * ratio,
   )
   renderer.setSize(innerWidth, innerHeight, false)
+  renderer.getDrawingBufferSize(buffer)
+  if (cinematic()) post.setSize(buffer.x, buffer.y, mobile && settings.quality !== 'High' ? 0 : 4)
 }
 addEventListener('resize', resize)
 resize()
@@ -286,9 +293,10 @@ function frame(now) {
   audio.update({ ...flags, paused: state !== 'play' })
   const night = sky(state === 'title' ? t : game.time, dt, state === 'title')
   city.update(t, night)
-  wind(t, state === 'title', flags.boost && flags.flight, flags.fast)
+  wind(t, state === 'title', flags.boost && flags.flight, flags.fast, night)
   game.shade()
-  renderer.render(scene, camera)
+  if (cinematic()) post.render(t, night, sky.storm)
+  else renderer.render(scene, camera)
   $('#loading').hidden = true
   requestAnimationFrame(frame)
 }

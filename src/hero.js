@@ -11,10 +11,12 @@ const red = 0xba1720,
   core = 0xfff1ca
 
 function armor() {
-  const mat = new THREE.MeshPhongMaterial({
+  // Brushed metal plates that reflect the sky and city around them.
+  const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    specular: 0x444759,
-    shininess: 34,
+    metalness: 0.62,
+    roughness: 0.34,
+    envMapIntensity: 1.25,
     side: THREE.DoubleSide,
   })
   mat.onBeforeCompile = (s) => {
@@ -777,11 +779,16 @@ function scarf(parent, s) {
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
   const m = new THREE.Mesh(
     g,
-    new THREE.MeshPhongMaterial({
+    // Woven fabric: a soft sheen along the folds instead of a plastic gloss.
+    new THREE.MeshPhysicalMaterial({
       vertexColors: true,
       side: THREE.DoubleSide,
-      specular: 0x49150e,
-      emissive: 0x8f0907,
+      roughness: 0.62,
+      sheen: 1,
+      sheenRoughness: 0.42,
+      sheenColor: 0xff7a52,
+      emissive: 0x5a0604,
+      envMapIntensity: 0.5,
     }),
   )
   m.frustumCulled = false

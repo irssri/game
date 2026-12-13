@@ -175,6 +175,16 @@ void main(){
   vec3 light=mix(vec3(.61,.73,.96),vec3(.31,.43,.72),night)+
     diff*vec3(.93,.60,.43)*(1.-night);
   vec3 rgb=base*light*(.55+.45*ao);
+  // Weathering: rain-washed streaks run down the facades, heavier near ledges and the street.
+  float dirt=1.;
+  if(abs(N.y)<.5 && (kind==0.||kind==2.) && depth<420.){
+    float u=dot(world.xz,vec2(-N.z,N.x));
+    float runs=texture2D(grain,vec2(u*.27,world.y*.0042)).r*.62+texture2D(grain,vec2(u*.083,world.y*.012+.37)).r*.38;
+    float grime=smoothstep(.42,.9,runs)*(1.-smoothstep(220.,420.,depth));
+    float ledge=1.-smoothstep(0.,2.4,mod(world.y-7.,16.));
+    dirt=1.-.26*grime-.12*ledge*runs-.18*(1.-smoothstep(0.,9.,world.y));
+    rgb*=dirt;
+  }
   if (kind==2.) {
     vec3 pane=texture2D(windows,vUv).rgb;
     vec3 R=reflect(-V,N);
@@ -187,7 +197,7 @@ void main(){
            + (1.-night)*vec3(.87,.48,.19)*glare;
     float fresnel=pow(1.-abs(dot(N,V)),3.);
     rgb+=pane.r*(.06+.65*sky+.14*fresnel)*env*(.44+.56*ao);
-    rgb*=.49+.56*pane.r;
+    rgb*=(.49+.56*pane.r)*dirt;
     rgb+=mix(vec3(.38,.89,1.),vec3(1.,.67,.4),pane.b)*pane.g*(.98+.65*night);
   } else if(kind==3.){
     rgb=base;
@@ -245,7 +255,11 @@ void main(){
     }
   }
   float fog=1.-exp(-density*density*depth*depth);
-  gl_FragColor=vec4(mix(rgb,haze,fog),1.);
+  rgb=mix(rgb,haze,fog);
+  // Low mist pools in the street canyons and thins with altitude.
+  float mist=(1.-exp(-depth*.0075))*exp(-max(world.y,0.)*.05);
+  rgb=mix(rgb,haze*mix(1.08,.8,night),mist*.62);
+  gl_FragColor=vec4(rgb,1.);
 }`
 
 export function createCity(scene) {

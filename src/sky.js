@@ -2,7 +2,7 @@ import * as T from 'three'
 const clamp = T.MathUtils.clamp
 const color = (n) => new T.Color(n)
 
-export function createSky(scene, camera, mobile) {
+export function createSky(scene, camera, mobile, renderer) {
   const noise = new Uint8Array(256 * 256)
   for (let i = 0; i < noise.length; i++) noise[i] = Math.random() * 255
   const map = new T.DataTexture(noise, 256, 256, T.RedFormat)
@@ -54,6 +54,9 @@ export function createSky(scene, camera, mobile) {
       float n=fbm(p);
       float a=smoothstep(.42,.78,n+.09*rain)*smoothstep(.0,.17,y);
       vec3 cc=mix(vec3(1.,.62,.45),vec3(.23,.14,.32),smoothstep(.43,.71,n));
+      // Thin cloud edges facing the sun catch a bright silver lining.
+      float lining=smoothstep(.42,.52,n)*(1.-smoothstep(.52,.68,n));
+      cc+=vec3(1.,.66,.38)*lining*(.35+1.6*exp(-r*3.2))*(1.-night)*(1.-rain*.7);
       cc=mix(cc,vec3(.07,.065,.18),night);
       c=mix(c,cc,a*.86);
       c+=vec3(.34,.12,.014)*toward*(1.-night);
@@ -68,6 +71,20 @@ export function createSky(scene, camera, mobile) {
     }),
   )
   scene.add(sky)
+  // A small copy of the sky over a dark city floor, prefiltered into the
+  // reflection map that armour and machines pick up.
+  const pmrem = renderer && new T.PMREMGenerator(renderer)
+  const envScene = new T.Scene()
+  envScene.add(new T.Mesh(new T.SphereGeometry(50, 32, 16), sky.material))
+  const floor = new T.Mesh(
+    new T.CircleGeometry(90, 24).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color: 0x141a28 }),
+  )
+  floor.position.y = -9
+  envScene.add(floor)
+  let envRT,
+    envNight = -1,
+    envStorm = -1
   const ambient = new T.HemisphereLight(0xffe4ff, 0x666698, 1.55)
   const key = new T.DirectionalLight(0xffbc83, 3.2)
   const rim = new T.DirectionalLight(0x85d8ff, 1.1)
@@ -120,7 +137,19 @@ export function createSky(scene, camera, mobile) {
       }
       g.attributes.position.needsUpdate = true
     }
+    if (pmrem && (Math.abs(night - envNight) > 0.035 || Math.abs(storm - envStorm) > 0.08)) {
+      envNight = night
+      envStorm = storm
+      floor.material.color.set(0x161b2b).lerp(color(0x070a16), night)
+      envRT?.dispose()
+      envRT = pmrem.fromScene(envScene, 0, 0.1, 100, { size: mobile ? 64 : 128 })
+      scene.environment = envRT.texture
+      scene.environmentIntensity = 0.75 - 0.25 * night
+    }
+    update.storm = storm
     return night
   }
+  update.sun = sun
+  update.storm = 0
   return update
 }

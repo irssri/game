@@ -17,7 +17,12 @@ const light = new T.Color(1.6, 0.002, 0.065),
 
 // Bake each rigid assembly into one draw, including inset lenses, trim and vents.
 function robots() {
-  const metal = new T.MeshPhongMaterial({ vertexColors: true, shininess: 34, specular: 0x566579 })
+  const metal = new T.MeshStandardMaterial({
+    vertexColors: true,
+    metalness: 0.55,
+    roughness: 0.38,
+    envMapIntensity: 1.2,
+  })
   metal.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
