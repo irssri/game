@@ -495,12 +495,12 @@ export function createGame(env) {
     }
   }
   function cameraRig(dt) {
-    const distance = boost && flying ? 8.8 : flying ? 6.4 : 5.5
+    const distance = boost && flying ? 8.8 : flying ? 6.4 : 4.4
     camera.fov = damp(camera.fov, cinema > 0 ? 49 : boost ? 82 : warp > 0 ? 56 : 64, 7, dt)
     camera.rotation.set(pitch, -yaw, 0)
     const pivot = player.clone()
     pivot.y += 1.62
-    const offset = aim.clone().multiplyScalar(-distance).addScaledVector(right, 0.72)
+    const offset = aim.clone().multiplyScalar(-distance).addScaledVector(right, flying ? 0.72 : 1.1)
     offset.addScaledVector(new V(0, 1, 0).applyQuaternion(camera.quaternion), flying ? 1.64 : 0.92)
     camera.position.copy(pivot)
     for (let i = 1; i <= 16; i++) {
@@ -624,7 +624,16 @@ export function createGame(env) {
       ' of 8 patrols defeated</p>'
     )
   }
-  if (import.meta.env.DEV) window.__army = { army, player, V }
+  if (import.meta.env.DEV)
+    window.__army = {
+      army,
+      player,
+      V,
+      look(y, p) {
+        yaw = y
+        pitch = p
+      },
+    }
   return {
     shade,
     step,

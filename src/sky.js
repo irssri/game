@@ -110,7 +110,10 @@ export function createSky(scene, camera, mobile, renderer) {
   function update(t, dt, menu) {
     const phase = menu ? 0 : t * 0.021
     const night = clamp(0.38 - 0.62 * Math.cos(phase + 0.86), 0, 1)
-    const storm = menu ? 0 : clamp((Math.sin(phase * 1.5 - 2) - 0.6) * 2.5, 0, 1)
+    // Deep night brings rain over the district, so its streets run wet with neon.
+    const storm = menu
+      ? 0
+      : Math.max(clamp((Math.sin(phase * 1.5 - 2) - 0.6) * 2.5, 0, 1), T.MathUtils.smoothstep(night, 0.72, 0.95) * 0.8)
     uniforms.clock.value = t
     uniforms.night.value = night
     uniforms.rain.value = storm
@@ -123,9 +126,9 @@ export function createSky(scene, camera, mobile, renderer) {
     ambient.intensity = 1.55 - night * 0.76
     scene.fog.color
       .set(0xe79898)
-      .lerp(color(0x292856), night)
-      .lerp(color(0x475774), storm * 0.67)
-    scene.fog.density = 0.00335 + storm * 0.00165
+      .lerp(color(0x1b3842), night)
+      .lerp(color(0x3d5a63), storm * 0.6 * (1 - night * 0.5))
+    scene.fog.density = 0.00335 + storm * 0.00165 + night * 0.0012
     rain.visible = storm > 0.01
     if (rain.visible) {
       rain.material.opacity = storm * 0.29

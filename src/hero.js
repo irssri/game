@@ -46,7 +46,7 @@ export function createHero(assets) {
     o.frustumCulled = false
     const m = o.material
     if (m.name === 'playerobot') {
-      m.color.set(0x5a606b)
+      m.color.set(0x343a44)
       m.envMapIntensity = 1.35
       m.emissive.set(0x9fe9ff)
       m.emissiveIntensity = 2.2

@@ -77,7 +77,7 @@ class Mesher {
 
 // Interior mapping: each glass bay shows a lit room with depth, ceiling
 // panels, back wall and furniture silhouettes, without any room geometry.
-function glassMaterial(uniforms) {
+function glassMaterial(uniforms, shop = false) {
   const m = new T.MeshStandardMaterial({
     color: 0x0b1118,
     metalness: 0.95,
@@ -98,6 +98,7 @@ function glassMaterial(uniforms) {
         `#include <common>
         varying vec3 vWorldPos, vWorldN;
         uniform float uNight, uTime;
+        #define SHOP ${shop ? 1 : 0}
         float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
         vec3 room(vec3 P, vec3 N, vec3 D, out float lit){
           vec3 Tn=normalize(vec3(-N.z,0.,N.x));
@@ -118,9 +119,17 @@ function glassMaterial(uniforms) {
           float floorSeed=h21(vec2(id.y,0.)+block*7.1+face);
           float bay=h21(id*vec2(1.,1.37)+block*3.7+face);
           float occupied=step(mix(.72,.58,uNight),mix(floorSeed,bay,.35));
+          #if SHOP
+          occupied=step(.12,bay);
+          #endif
           lit=occupied;
           vec3 office=vec3(1.,.8,.58), cool=vec3(.78,.88,1.);
           vec3 tone=mix(office,cool,step(.6,h21(vec2(id.y,3.)+block)))*(.8+.4*h21(id+9.1));
+          #if SHOP
+          // Shops glow in brand colours: noodle bars, arcades, clinics.
+          float pickTone=h21(id+block*1.7);
+          tone=pickTone<.3?vec3(1.,.2,.38):pickTone<.55?vec3(.15,.85,1.):pickTone<.75?vec3(1.,.62,.25):vec3(.85,.92,1.);
+          #endif
           vec3 c;
           if(t==ty&&d.y>0.){
             // Ceiling with light panels.
@@ -137,11 +146,23 @@ function glassMaterial(uniforms) {
           }else{
             c=tone*(.3+.18*smoothstep(0.,cellSize.y,h.y));
           }
+          #if SHOP
+          // Shelving and counters: lit from the ceiling, dark at the floor.
+          if(t!=ty||d.y<0.){
+            float shelf=.8+.2*step(.35,fract(h.y*1.6));
+            c*=shelf*(.12+.88*smoothstep(.2,cellSize.y,h.y));
+          }
+          #endif
           float fall=exp(-t*.07);
           // Some bays have blinds drawn.
           float blinds=step(.78,h21(id+5.7));
           float slat=step(.5,fract(f.y*5.));
           c=mix(c*fall,vec3(.75,.72,.66)*(.3+.15*slat),blinds*.85);
+          #if SHOP
+          // Storefront mullions and a transom rail frame each bay.
+          float frame=max(1.-step(.07,min(f.x,cellSize.x-f.x)),1.-step(.08,abs(f.y-2.9)));
+          c*=1.-frame*.95;
+          #endif
           return c;
         }`,
       )
@@ -155,7 +176,11 @@ function glassMaterial(uniforms) {
           vec3 inside=room(vWorldPos,N,D,lit);
           float facing=clamp(dot(-D,N),0.,1.);
           float fres=pow(1.-facing,4.);
+          #if SHOP
+          totalEmissiveRadiance+=inside*lit*mix(.22,.75,uNight)*(1.-fres*.8);
+          #else
           totalEmissiveRadiance+=inside*lit*mix(.14,.42,uNight*uNight)*(1.-fres*.9);
+          #endif
           totalEmissiveRadiance+=inside*(1.-lit)*.03;
         }`,
       )
@@ -229,13 +254,8 @@ export function createDistrict(scene, assets, story) {
     paint: new T.MeshStandardMaterial({ color: 0xc9c6bb, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -2 }),
     glow: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
   }
-  const shop = glassMaterial(uniforms)
-  const shopUniform = { value: 1 }
-  shop.onBeforeCompile = ((base) => (s) => {
-    base(s)
-    s.uniforms.uNight = shopUniform
-  })(shop.onBeforeCompile)
-  materials.shop = shop
+  materials.shop = glassMaterial(uniforms, true)
+  materials.shop.customProgramCacheKey = () => 'shop-glass'
 
   const sectors = new Map()
   const mesher = (x, z) => {
@@ -481,6 +501,24 @@ export function createDistrict(scene, assets, story) {
     M.box('carbon', x0 - o, y, z0, x0, y + 0.25, z1, { scale: 2, detail: true })
     glow(M, x0 - o, y - 0.06, z1 + o - 0.12, x1 + o, y, z1 + o, color)
     glow(M, x0 - o, y - 0.06, z0 - o, x1 + o, y, z0 - o + 0.12, color)
+    // Lit fascia signs above the awnings, cropped from the neon atlas.
+    for (let f = 0; f < 4; f++) {
+      if (rnd() < 0.3) continue
+      const index = Math.floor(rnd() * 16)
+      const u = (index % 4) * 0.25 + 0.01,
+        v = 0.99 - Math.floor(index / 4) * 0.25 - 0.08
+      const uv = [u, v - 0.075, u + 0.23, v - 0.075, u + 0.23, v, u, v]
+      const along = f < 2 ? x1 - x0 : z1 - z0
+      const w = Math.min(along - 3, 5 + rnd() * 3),
+        c = f < 2 ? (x0 + x1) / 2 + (rnd() - 0.5) * (along - w - 2) : (z0 + z1) / 2 + (rnd() - 0.5) * (along - w - 2)
+      const sy = h - 1.1,
+        sh = w * 0.3 > 1 ? 1 : w * 0.3,
+        e = 0.06
+      if (f === 0) M.quad('sign', [c - w / 2, sy, z1 + e], [c + w / 2, sy, z1 + e], [c + w / 2, sy + sh, z1 + e], [c - w / 2, sy + sh, z1 + e], uv)
+      if (f === 1) M.quad('sign', [c + w / 2, sy, z0 - e], [c - w / 2, sy, z0 - e], [c - w / 2, sy + sh, z0 - e], [c + w / 2, sy + sh, z0 - e], uv)
+      if (f === 2) M.quad('sign', [x1 + e, sy, c + w / 2], [x1 + e, sy, c - w / 2], [x1 + e, sy + sh, c - w / 2], [x1 + e, sy + sh, c + w / 2], uv)
+      if (f === 3) M.quad('sign', [x0 - e, sy, c - w / 2], [x0 - e, sy, c + w / 2], [x0 - e, sy + sh, c + w / 2], [x0 - e, sy + sh, c - w / 2], uv)
+    }
   }
   function blade(M, x, y, z, nx, nz, h, index) {
     // Vertical neon sign projecting from the facade, double sided.
@@ -579,6 +617,9 @@ export function createDistrict(scene, assets, story) {
       const index = Math.floor(rnd() * 16)
       if (rnd() < 0.75) blade(M, x1, podium + 1, z1 - 0.4, 1, 0, 7 + rnd() * 5, index)
       if (rnd() < 0.5) blade(M, x0 - 1.6, podium + 1.5, z0 + 0.4, 1, 0, 6 + rnd() * 4, (index + 5) % 16)
+      if (rnd() < 0.6) blade(M, x1, podium + 0.5, (z0 + z1) / 2, 1, 0, 5 + rnd() * 6, (index + 9) % 16)
+      if (rnd() < 0.6) blade(M, (x0 + x1) / 2, podium + 0.5, z1, 0, 1, 5 + rnd() * 6, (index + 11) % 16)
+      if (rnd() < 0.4) blade(M, x0 - 1.6, podium + 0.5, (z0 + z1) / 2, 1, 0, 4 + rnd() * 5, (index + 13) % 16)
       if (H > 40 && rnd() < 0.55) {
         const by = podium + 6 + rnd() * Math.min(30, H - podium - 22)
         billboard(M, a0 + 1.5, b0 + 1.5, a1 - 1.5, b1 - 1.5, by, Math.min(12, (a1 - a0) * 0.7), Math.floor(rnd() * 4), (index + 3) % 16)
@@ -719,8 +760,7 @@ export function createDistrict(scene, assets, story) {
   function update(t, night) {
     uniforms.uNight.value = night
     uniforms.uTime.value = t
-    shopUniform.value = 0.6 + 0.4 * night
-    materials.sign.emissiveIntensity = 1.4 + 1.6 * night
+    materials.sign.emissiveIntensity = 1.5 + 2.8 * night
     materials.lights.emissiveIntensity = 2 + 3 * night
     poolMaterial.opacity = 0.12 + 0.5 * night
   }

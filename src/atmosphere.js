@@ -22,7 +22,12 @@ ShaderChunk.fog_fragment = `#ifdef USE_FOG
 	#else
 		float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
 	#endif
-	float mist = ( 1.0 - exp( - vFogDepth * 0.0085 ) ) * exp( - max( vFogWorld.y, 0.0 ) * 0.045 ) * 0.6;
+	#ifdef FOG_EXP2
+		// Street mist scales with the weather: thin at dusk, dense in night rain.
+		float mist = ( 1.0 - exp( - vFogDepth * fogDensity * 2.6 ) ) * exp( - max( vFogWorld.y, 0.0 ) * 0.032 ) * 0.78;
+	#else
+		float mist = 0.0;
+	#endif
 	fogFactor = clamp( fogFactor + mist * ( 1.0 - fogFactor ), 0.0, 1.0 );
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
 #endif`

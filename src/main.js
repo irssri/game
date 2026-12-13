@@ -96,7 +96,7 @@ const player = hero.root.position
 scene.add(hero.root)
 // Character fill, as a film set would: a soft key from just off the camera so
 // the hero reads against dusk and night backdrops without lighting the city.
-const fill = new T.PointLight(0xdde6ff, 0, 9, 2)
+const fill = new T.PointLight(0xdde6ff, 0, 5.5, 2)
 scene.add(fill)
 const fillDir = new T.Vector3()
 function placeFill(night) {
@@ -105,7 +105,7 @@ function placeFill(night) {
   fill.position.y += 2.4
   fillDir.set(-fillDir.z, 0, fillDir.x)
   fill.position.addScaledVector(fillDir, 1.2)
-  fill.intensity = 7 + 5 * night
+  fill.intensity = 7 + 1 * night
 }
 let frameCount = 0,
   frameDuration = 0
