@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { BLOCK, HALF } from './district'
+import { BLOCK, HALF, AVENUE, AVENUE_X, DECK } from './grid.js'
 
 const V = T.Vector3
 const random = Math.random
@@ -38,6 +38,7 @@ function instancedProp(scene, prop, scale, max) {
     radius: (Math.max(prop.userData.size.x, prop.userData.size.z) * scale) / 2,
     count: 0,
     set(matrix) {
+      if (this.count >= max) return
       for (const m of parts) m.setMatrixAt(this.count, matrix)
       this.count++
     },
@@ -57,7 +58,7 @@ function createTraffic(scene, fx, assets) {
   const tmp = new T.Object3D()
   const carScale = 2.5 / assets.props.car.userData.size.x
   const carModel = instancedProp(scene, assets.props.car, carScale, 48)
-  const carFar = instancedProp(scene, assets.props.carLow, carScale, 160)
+  const carFar = instancedProp(scene, assets.props.carLow, carScale, 240)
   const crateModel = instancedProp(scene, assets.props.crateTall, 1.7 / assets.props.crateTall.userData.size.x, 120)
   const hover = 0.02
   const make = (pos, radius) => ({
@@ -73,8 +74,36 @@ function createTraffic(scene, fx, assets) {
     tilt: 0,
   })
   const span = 2 * HALF * BLOCK
+  const lane = (axis, sign, x, deck, gap, offset) => {
+    for (let j = 0; j < span; j += gap) {
+      const p = make(new V(0, carModel.height / 2 + hover + deck, 0), carModel.radius)
+      p.axis = axis
+      p.sign = sign
+      p.lane = x
+      p.deck = deck
+      p.start = j + offset
+      p.speed = (9 + random() * 4) * (deck ? 1.6 : 1)
+      p.yaw = Math.atan2(axis ? 0 : sign, axis ? sign : 0)
+      cars.push(p)
+    }
+  }
+  // Meridian Avenue: two lanes each way at street level, two on the expressway.
+  const W0 = AVENUE * BLOCK - 6 + 9
+  for (const [x, sign] of [
+    [W0 + 5.25, 1],
+    [W0 + 8.75, 1],
+    [AVENUE_X + 1.5 + 3.5 + 1.75, -1],
+    [AVENUE_X + 1.5 + 1.75, -1],
+  ])
+    lane(0, sign, x, 0, 55 + random() * 30, random() * 50)
+  for (const [x, sign] of [
+    [AVENUE_X - 3.5, 1],
+    [AVENUE_X + 3.5, -1],
+  ])
+    lane(0, sign, x, DECK.top, 45 + random() * 20, random() * 40)
   for (let axis = 0; axis < 2; axis++)
     for (let i = -HALF + 1; i < HALF; i++) {
+      if (axis === 0 && (i === AVENUE || i === AVENUE + 1)) continue
       for (const sign of [-1, 1]) {
         const lane = i * BLOCK + sign * (axis ? -1 : 1) * 1.75
         const gap = Math.abs(i) % 3 === 0 ? 70 : 125
@@ -91,7 +120,7 @@ function createTraffic(scene, fx, assets) {
         }
       }
       for (let j = -HALF; j < HALF; j++) {
-        if ((j + 2 * i + axis * 5) % 3) continue
+        if ((j + 2 * i + axis * 5) % 3 || (axis === 1 && j === AVENUE)) continue
         const x = i * BLOCK + (random() > 0.5 ? 4.6 : -4.6)
         const z = j * BLOCK + 9 + random() * 12
         const p = make(new V(axis ? z : x, crateModel.height / 2 + 0.16, axis ? x : z), crateModel.radius)
@@ -161,7 +190,7 @@ function createTraffic(scene, fx, assets) {
       const mobile = p.axis != null
       if (mobile) {
         const along = (((p.start + time * p.speed) % span) - span / 2) * p.sign
-        p.home.set(p.axis ? p.lane : along, carModel.height / 2 + hover, p.axis ? along : p.lane)
+        p.home.set(p.axis ? p.lane : along, carModel.height / 2 + hover + (p.deck || 0), p.axis ? along : p.lane)
       }
       if (!p.active) {
         if ((p.cooldown -= dt) > 0) continue
@@ -176,7 +205,7 @@ function createTraffic(scene, fx, assets) {
         p.ttl -= dt
         if (
           p.ttl <= 0 ||
-          p.pos.y < fx.surface(p.pos.x, p.pos.z) + 0.44 ||
+          p.pos.y < fx.surface(p.pos.x, p.pos.z, p.pos.y) + 0.44 ||
           fx.collides?.(p.pos, p.radius)
         ) {
           breakProp(p)
@@ -194,8 +223,8 @@ function createTraffic(scene, fx, assets) {
       tmp.updateMatrix()
       const near = !fx.focus || p.pos.distanceToSquared(fx.focus) < 55 * 55
       ;(mobile ? (near && carModel.count < 48 ? carModel : carFar) : crateModel).set(tmp.matrix)
-      if (mobile && p.pos.y < 3) {
-        tmp.position.y = 0.2
+      if (mobile && p.pos.y < 3 + (p.deck || 0)) {
+        tmp.position.y = 0.2 + (p.deck || 0)
         tmp.rotation.set(0, p.yaw, 0)
         tmp.scale.set(3.2, 1, 6)
         tmp.updateMatrix()
@@ -372,7 +401,7 @@ export function createEffects(scene, assets) {
       pos.addScaledVector(velocity, dt)
       velocity.y -= dt * (p.solid ? 26 : 13)
       velocity.multiplyScalar(Math.exp(-dt * (p.solid ? 0.29 : 1.75)))
-      const ground = p.solid ? fx.surface(pos.x, pos.z) : 0
+      const ground = p.solid ? fx.surface(pos.x, pos.z, oldY) : 0
       if (pos.y <= ground && oldY >= ground) {
         pos.y = ground + 0.015
         velocity.y *= -0.57

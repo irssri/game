@@ -299,6 +299,8 @@ export function createPost(renderer, scene, camera, sky) {
     // HDR glow: bright windows, neon, energy blasts and the sun corona.
     bloom.strength = 0.42 + 0.4 * night
     bloom.threshold = 0.97 - 0.14 * night
+    // Wider halos at night and in rain, as light scatters through the haze.
+    bloom.radius = 0.5 + 0.25 * night + 0.15 * storm
     bloom.render(renderer, null, sceneRT, 0, false)
 
     // Project the sun to the screen for the light shafts.

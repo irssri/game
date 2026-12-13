@@ -184,7 +184,7 @@ export function createEnemies(scene, world, assets) {
     model.add(rig.inner)
     model.scale.setScalar(scale)
     model.position.copy(pos)
-    const base = world.surface(pos.x, pos.z)
+    const base = world.surface(pos.x, pos.z, pos.y - (drone ? 0 : 1.5))
     model.position.y = relay ? base + height : max(pos.y, base + height)
     const lens = new T.Sprite(aura)
     if (relay) lens.position.set(0, 0, 0)
@@ -390,7 +390,7 @@ export function createEnemies(scene, world, assets) {
       const t = clamp(dir.subVectors(target, p).dot(s.v) / s.v.lengthSq(), 0, dt)
       const contact = dir.copy(p).addScaledVector(s.v, t).distanceTo(target) < 1.09 + s.r
       p.addScaledVector(s.v, dt)
-      const impact = p.y < world.surface(p.x, p.z)
+      const impact = p.y < world.surface(p.x, p.z, p.y)
       if ((s.life -= dt) > 0 && !contact && !impact) continue
       scene.remove(s.mesh)
       shots.splice(i, 1)
@@ -425,7 +425,9 @@ export function createEnemies(scene, world, assets) {
         z += avoid.z
       }
     }
-    const test = (x, z) => world.surface(x, z) < p.y - e.height + 0.8
+    // Pass the feet height so units walk under elevated decks.
+    const feet = p.y - e.height + 0.8
+    const test = (x, z) => world.surface(x, z, feet) < feet
     if (!boss || flat > 24) {
       const margin = e.radius * 0.7
       const stepX = test(p.x + x * dt + Math.sign(x) * margin, p.z)
@@ -434,7 +436,7 @@ export function createEnemies(scene, world, assets) {
       if (stepZ && test(p.x, p.z + z * dt)) p.z += z * dt
       if (drone && !e.tracking && (!stepX || !stepZ)) e.rise = 1
     }
-    const ground = world.surface(p.x, p.z) + e.height
+    const ground = world.surface(p.x, p.z, feet) + e.height
     if (drone) {
       // Boost over blocking rooftops until the target comes back into view.
       if (e.rise > 0) e.rise -= dt

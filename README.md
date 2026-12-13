@@ -2,7 +2,7 @@
 
 Nova City, 2089. The artificial intelligence NOVA has cut power to the lower city. Fly through the skyline, recover the missing citizens’ memories and bring down the three guardians protecting its core.
 
-The game takes place in the Meridian district: a dense half-kilometre of towers, storefront podiums, skybridges, service rovers and rooftop machinery. It is rendered with physically based materials, real-time sun shadows, height fog, interior-mapped office glass and a cinematic HDR post pipeline. The hero, the sentinel robots, the drones and the props are fully modelled and animated characters and assets.
+The game takes place in the Meridian district: a dense half-kilometre of towers, storefront podiums, skybridges, service rovers and rooftop machinery. Meridian Avenue cuts through its west side: a six-lane boulevard under an elevated expressway, lined with giant screens. It is rendered with physically based materials, real-time sun shadows, height fog, interior-mapped office glass and a cinematic HDR post pipeline. The hero, the sentinel robots, the drones and the props are fully modelled and animated characters and assets.
 
 ## Start playing
 
@@ -28,7 +28,7 @@ The game runs in a modern WebGL 2 browser with sound enabled after a gesture. Th
 - The campaign has 12 chapters and 50 objectives. Unlock Lift in chapter 2, Arc in chapter 3 and Warp in chapter 5. Throw cars, cargo and smaller machines. Destroy pylons to disable guards. Break a guardian's shield by killing its tether drones.
 - Gold marks the mission. Red marks enemies. Purple marks eight optional patrols and cyan marks twelve rooftop shards. On later flight routes, beat 2.4 seconds per gate interval for bonus XP.
 - Gain levels to raise health and damage. Dodge fire for five seconds to regenerate health. Each objective saves a checkpoint in the browser's local storage. Shards and optional patrols also save progress. Settings includes a reset option. Progress is specific to the browser and site.
-- Auto and High graphics add a cinematic pass: screen-space reflections on wet streets and roofs, HDR bloom, sun shafts through the skyline, filmic grading, lens falloff and grain. High uses a 4096 shadow map. Deep night brings rain and teal street haze. In Settings, switch to Low graphics for slower devices; it draws without shadows or the cinematic pass. You can also adjust camera shake, gate assist and look speed. Landscape is recommended on phones.
+- Auto and High graphics add a cinematic pass: screen-space reflections on wet streets and roofs, HDR bloom, sun shafts through the skyline, filmic grading, lens falloff and grain. High uses a 4096 shadow map. Deep night brings rain, teal street haze and light cones under the street lamps. In Settings, switch to Low graphics for slower devices; it draws without shadows or the cinematic pass. You can also adjust camera shake, gate assist and look speed. Landscape is recommended on phones.
 
 ## Deploy on GitHub Pages
 

@@ -4,7 +4,7 @@ import { makeSigns } from './signs'
 // One dense, playable district: 16 × 16 lots on a 30 m street grid. Every
 // surface uses the PBR sets from the asset library; geometry is generated
 // with real-world UV scale and merged into one draw per material and sector.
-import { BLOCK, HALF } from './grid.js'
+import { BLOCK, HALF, AVENUE, AVENUE_X, DECK } from './grid.js'
 export { BLOCK, HALF, LIMIT } from './grid.js'
 const ROAD = 3.5,
   WALK = 6,
@@ -312,6 +312,9 @@ export function createDistrict(scene, assets, story) {
   for (let k = -HALF; k <= HALF; k++)
     for (let m = -HALF; m < HALF; m++) {
       for (const axis of [0, 1]) {
+        // The avenue corridor lays its own carriageways.
+        if (axis === 0 && (k === AVENUE || k === AVENUE + 1)) continue
+        if (axis === 1 && m === AVENUE) continue
         const c = k * BLOCK,
           a = m * BLOCK + WALK,
           b = (m + 1) * BLOCK - WALK
@@ -356,6 +359,7 @@ export function createDistrict(scene, assets, story) {
   // Intersections: plain asphalt and corner walkways.
   for (let k = -HALF; k <= HALF; k++)
     for (let m = -HALF; m <= HALF; m++) {
+      if (k === AVENUE || k === AVENUE + 1) continue
       const x = k * BLOCK,
         z = m * BLOCK
       const M = mesher(x, z)
@@ -374,6 +378,75 @@ export function createDistrict(scene, assets, story) {
           M.box('floor', Math.min(ax, bx), 0, Math.min(az, bz), Math.max(ax, bx), CURB, Math.max(az, bz), { scale: 2, skip: 'd' })
         }
     }
+
+
+  // ---------- Meridian Avenue ----------
+  // A boulevard between building faces: walks, two three-lane carriageways,
+  // a median under the expressway, and full-width crossings at each street.
+  const W0 = AVENUE * BLOCK - WALK,
+    W1 = (AVENUE + 1) * BLOCK + WALK,
+    AV_WALK = 9,
+    MEDIAN = 1.5
+  // Plain asphalt comes from a narrow atlas band, so lay it in strips.
+  function asphalt(M, x0, z0, x1, z1, alongZ) {
+    const across = alongZ ? x1 - x0 : z1 - z0
+    const n = Math.ceil(across / 2.3)
+    for (let i = 0; i < n; i++) {
+      const a = i / n,
+        b = (i + 1) / n
+      if (alongZ) {
+        const xa = x0 + across * a,
+          xb = x0 + across * b
+        M.quad('asphalt', [xa, 0, z0], [xa, 0, z1], [xb, 0, z1], [xb, 0, z0], [z0 / 26, 0.012, z1 / 26, 0.012, z1 / 26, 0.1, z0 / 26, 0.1])
+      } else {
+        const za = z0 + across * a,
+          zb = z0 + across * b
+        M.quad('asphalt', [x0, 0, zb], [x1, 0, zb], [x1, 0, za], [x0, 0, za], [x0 / 26, 0.012, x1 / 26, 0.012, x1 / 26, 0.1, x0 / 26, 0.1])
+      }
+    }
+  }
+  const paintZ = (M, x0, x1, z0, z1) => M.quad('paint', [x0, 0.012, z0], [x0, 0.012, z1], [x1, 0.012, z1], [x1, 0.012, z0])
+  for (let j = -HALF; j <= HALF; j++) {
+    const zc = j * BLOCK
+    const M = mesher(AVENUE_X, zc)
+    // Crossing with the side street.
+    asphalt(M, W0, zc - ROAD, W1, zc + ROAD, false)
+    if (j === HALF) continue
+    const z0 = zc + ROAD,
+      z1 = (j + 1) * BLOCK - ROAD
+    const S = mesher(AVENUE_X, (z0 + z1) / 2)
+    for (const [x0, x1] of [
+      [W0 + AV_WALK, AVENUE_X - MEDIAN],
+      [AVENUE_X + MEDIAN, W1 - AV_WALK],
+    ]) {
+      asphalt(S, x0, z0, x1, z1, true)
+      // Lane lines: solid edges, dashed dividers.
+      paintZ(S, x0 + 0.25, x0 + 0.4, z0, z1)
+      paintZ(S, x1 - 0.4, x1 - 0.25, z0, z1)
+      for (const lx of [x0 + 3.5, x0 + 7])
+        for (let z = z0 + 2; z + 3 < z1; z += 9) paintZ(S, lx - 0.07, lx + 0.07, z, z + 3)
+      // Zebra crossings at both ends of the block.
+      for (const end of [z0 + 1.4, z1 - 1.4])
+        for (let x = x0 + 0.8; x < x1 - 0.6; x += 1.1) paintZ(S, x, x + 0.6, end - 0.9, end + 0.9)
+    }
+    // Walks and the median island.
+    S.box('floor', W0, 0, z0, W0 + AV_WALK, CURB, z1, { scale: 2, skip: 'd' })
+    S.box('floor', W1 - AV_WALK, 0, z0, W1, CURB, z1, { scale: 2, skip: 'd' })
+    S.box('floor', AVENUE_X - MEDIAN, 0, z0, AVENUE_X + MEDIAN, CURB + 0.06, z1, { scale: 2, skip: 'd' })
+    S.box('tech', AVENUE_X - 0.3, CURB, z0 + 1, AVENUE_X + 0.3, CURB + 0.85, z1 - 1, { scale: 3, skip: 'd' })
+    // Lamps on alternating walks, arms reaching over the traffic.
+    lamps.push({ x: W0 + AV_WALK - 0.55, z: zc + 8, axis: 0, side: -1, along: zc + 8 })
+    lamps.push({ x: W1 - AV_WALK + 0.55, z: zc + 22, axis: 0, side: 1, along: zc + 22 })
+    // Rovers parked in the kerb lanes.
+    for (const [lane, rot] of [
+      [W0 + AV_WALK + 1.75, 0],
+      [W1 - AV_WALK - 1.75, Math.PI],
+    ])
+      if (rnd() < 0.55) place('car', lane, 0, z0 + 4 + rnd() * (z1 - z0 - 8), rot + (rnd() - 0.5) * 0.06, 0.33)
+    // Street furniture on the walks.
+    if (rnd() < 0.5) place(pick(['barrier', 'transitBarrier', 'crateLid']), W0 + 3 + rnd() * 3, CURB, z0 + 3 + rnd() * 17, rnd() * 3, 1)
+    if (rnd() < 0.5) place(pick(['barrel', 'tankTriple', 'machine']), W1 - 3 - rnd() * 3, CURB, z0 + 3 + rnd() * 17, rnd() * 3, 1)
+  }
 
   // ---------- Buildings ----------
   function glow(M, x0, y0, z0, x1, y1, z1, rgb, skip = 'd') {
@@ -556,6 +629,7 @@ export function createDistrict(scene, assets, story) {
         z0 = j * BLOCK + WALK,
         x1 = (i + 1) * BLOCK - WALK,
         z1 = (j + 1) * BLOCK - WALK
+      if (i === AVENUE) continue
       const cx = (x0 + x1) / 2,
         cz = (z0 + z1) / 2
       const M = mesher(cx, cz)
@@ -565,7 +639,7 @@ export function createDistrict(scene, assets, story) {
         continue
       }
       const d = Math.hypot(cx, cz) / (HALF * BLOCK)
-      const landmark = (i === -2 && j === -2) || (i === -3 && j === 2) || (i === 4 && j === -4) || (i === -5 && j === -5)
+      const landmark = (i === -2 && j === -2) || (i === -4 && j === 3) || (i === 4 && j === -4) || (i === -5 && j === -5)
       let H = 22 + Math.pow(Math.max(0, 1 - d), 1.3) * 105 * (0.45 + 0.9 * rnd())
       if (landmark) H = i === -2 ? 172 : 128 + rnd() * 20
       H = Math.min(H, caps.get(i + ',' + j) ?? Infinity)
@@ -613,6 +687,11 @@ export function createDistrict(scene, assets, story) {
         y = top
       }
       towers.push({ x: cx, z: cz, h: H, landmark })
+      // Towers lining the avenue carry stacked giant screens toward it.
+      const facing = i === AVENUE - 1 ? 2 : i === AVENUE + 1 ? 3 : -1
+      if (facing >= 0)
+        for (let by = podium + 2, n = 0; by + 12 < Math.min(H, 70) && n < 3; by += 16 + rnd() * 10, n++)
+          if (rnd() < 0.75) billboard(M, x0 + 0.6, z0 + 2, x1 - 0.6, z1 - 2, by, 10 + rnd() * 4, facing, Math.floor(rnd() * 16))
       // Vertical blade signs at street corners and large billboards.
       const index = Math.floor(rnd() * 16)
       if (rnd() < 0.75) blade(M, x1, podium + 1, z1 - 0.4, 1, 0, 7 + rnd() * 5, index)
@@ -648,6 +727,40 @@ export function createDistrict(scene, assets, story) {
     M.box('gunmetal', x0, y + 3, z0, x1, y + 3.4, z1, { scale: 2 })
     glow(M, x0, y - 0.66, z0 + (axis ? 0.3 : 0), x1, y - 0.6, z1 - (axis ? 0.3 : 0), [0.25, 2.2, 3])
     solid((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, y + 3.4, y - 0.6)
+  }
+
+
+  // ---------- Expressway over the avenue median ----------
+  {
+    const x0 = AVENUE_X - DECK.half,
+      x1 = AVENUE_X + DECK.half
+    for (let j = -HALF; j < HALF; j++) {
+      const z0 = j * BLOCK,
+        z1 = (j + 1) * BLOCK,
+        zc = z0 + BLOCK / 2
+      const M = mesher(AVENUE_X, zc)
+      // Box girder with a lit soffit edge and two carriageways on top.
+      M.box('gunmetal', x0, DECK.y, z0, x1, DECK.top, z1, { scale: 3, skip: 'tfb' })
+      for (const c of [AVENUE_X - 3.5, AVENUE_X + 3.5])
+        M.quad('asphalt', [c - 3.5, DECK.top, z0], [c - 3.5, DECK.top, z1], [c + 3.5, DECK.top, z1], [c + 3.5, DECK.top, z0], [z0 / 29, 0.758, z1 / 29, 0.758, z1 / 29, 0.995, z0 / 29, 0.995])
+      for (const [a, b] of [
+        [x0 - 0.1, x0 + 0.35],
+        [x1 - 0.35, x1 + 0.1],
+      ])
+        M.box('trim', a, DECK.top, z0, b, DECK.top + 1.1, z1, { strip: [0, 0.865, 0, 1], tile: 6, skip: 'fb' })
+      for (const [a, s] of [
+        [x0, -1],
+        [x1, 1],
+      ]) {
+        glow(M, a + s * 0.12 - 0.06, DECK.y - 0.05, z0, a + s * 0.12 + 0.06, DECK.y + 0.04, z1, [0.25, 2.1, 3], 'tfb')
+        glow(M, a + s * 0.1 - 0.04, DECK.top + 0.86, z0, a + s * 0.1 + 0.04, DECK.top + 0.94, z1, [3.4, 0.35, 0.25], 'fb')
+      }
+      // Hammerhead pier mid-block, clear of the crossings.
+      M.box('cladDark', AVENUE_X - 0.9, CURB, zc - 0.9, AVENUE_X + 0.9, DECK.y - 0.8, zc + 0.9, { scale: 4 })
+      M.box('gunmetal', x0 + 1, DECK.y - 0.8, zc - 1.1, x1 - 1, DECK.y, zc + 1.1, { scale: 2 })
+      solid(AVENUE_X, zc, 1.8, 1.8, DECK.y)
+      solid(AVENUE_X, zc, x1 - x0, BLOCK, DECK.top, DECK.y - 0.8)
+    }
   }
 
   // Street lamps: steel pole, outreach arm and a lit head; the light pool on
@@ -689,6 +802,48 @@ export function createDistrict(scene, assets, story) {
   })
   pools.renderOrder = 1
   scene.add(pools)
+
+  // Light falling through rain and haze: a soft additive cone under each
+  // lamp head, brightest at the lamp and fading to the street.
+  const coneMaterial = new T.ShaderMaterial({
+    uniforms: { strength: { value: 0 }, tint: { value: new T.Color(1, 0.7, 0.45) } },
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    side: T.DoubleSide,
+    vertexShader: `
+      varying float vH, vDist;
+      varying vec3 vN, vV;
+      void main(){
+        vH=1.+position.y/7.4;
+        vec4 mv=modelViewMatrix*instanceMatrix*vec4(position,1.);
+        vN=normalize(normalMatrix*mat3(instanceMatrix)*normal);
+        vV=-mv.xyz;
+        vDist=length(mv.xyz);
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader: `
+      uniform float strength;
+      uniform vec3 tint;
+      varying float vH, vDist;
+      varying vec3 vN, vV;
+      void main(){
+        float edge=pow(abs(dot(normalize(vN),normalize(vV))),2.2);
+        float a=strength*edge*mix(.04,1.,vH*vH)*smoothstep(1.5,7.,vDist)*(1.-smoothstep(110.,200.,vDist));
+        gl_FragColor=vec4(tint*a,1.);
+      }`,
+  })
+  const cones = new T.InstancedMesh(new T.CylinderGeometry(0.28, 3.3, 7.4, 20, 1, true).translate(0, -3.7, 0), coneMaterial, lamps.length)
+  lamps.forEach((l, n) => {
+    const dir = -l.side
+    dummy.position.set(l.axis ? l.x : l.x + dir * 2.2, CURB + 7.5 - 0.36, l.axis ? l.z + dir * 2.2 : l.z)
+    dummy.scale.setScalar(1)
+    dummy.updateMatrix()
+    cones.setMatrixAt(n, dummy.matrix)
+  })
+  cones.renderOrder = 2
+  cones.frustumCulled = false
+  scene.add(cones)
 
   // ---------- Build meshes ----------
   const meshes = []
@@ -757,7 +912,9 @@ export function createDistrict(scene, assets, story) {
     damage.push({ pos: pos.clone(), radius })
     if (damage.length > 8) damage.shift()
   }
-  function update(t, night) {
+  function update(t, night, storm = 0) {
+    coneMaterial.uniforms.strength.value = night * (0.1 + 0.26 * storm)
+    cones.visible = night > 0.05
     uniforms.uNight.value = night
     uniforms.uTime.value = t
     materials.sign.emissiveIntensity = 1.5 + 2.8 * night

@@ -126,7 +126,7 @@ export function createSky(scene, camera, mobile, renderer) {
     ambient.intensity = 1.55 - night * 0.76
     scene.fog.color
       .set(0xe79898)
-      .lerp(color(0x1b3842), night)
+      .lerp(color(0x24505a), night)
       .lerp(color(0x3d5a63), storm * 0.6 * (1 - night * 0.5))
     scene.fog.density = 0.00335 + storm * 0.00165 + night * 0.0012
     rain.visible = storm > 0.01

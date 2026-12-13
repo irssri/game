@@ -358,7 +358,7 @@ function frame(now) {
   } else if (state === 'play') flags = game.step(dt)
   audio.update({ ...flags, paused: state !== 'play' })
   const night = sky(state === 'title' ? t : game.time, dt, state === 'title')
-  city.update(t, night)
+  city.update(t, night, sky.storm)
   backdrop.update(t, night)
   if (renderer.shadowMap.enabled) placeShadow()
   placeFill(night)
