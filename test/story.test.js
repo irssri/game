@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Scene, Vector3 } from 'three'
 import { createEnemies } from '../src/enemies.js'
 import { chapters, createStory } from '../src/story.js'
+import { BLOCK } from '../src/grid.js'
 
 function campaign(chapter = 0, step = 0) {
   const scene = new Scene(),
@@ -67,7 +68,7 @@ test('all 12 chapters advance only after their objectives and lead to free roam'
         case 'run':
           for (const [x, z, y] of event.path) {
             assert.equal(story.event, event)
-            assert.deepEqual(story.target.toArray(), [80 * x, y, 80 * z])
+            assert.deepEqual(story.target.toArray(), [BLOCK * x, y, BLOCK * z])
             player.copy(story.target)
             tick()
           }

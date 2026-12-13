@@ -76,13 +76,34 @@ svg {
   place-content: center;
   text-align: center;
   gap: 20px;
-  background: #080c17;
+  background:
+    radial-gradient(ellipse at 50% 120%, #ff4a2622, transparent 60%),
+    linear-gradient(#05070f, #0a0f1c);
   font: italic 900 5vmin 'Barlow Condensed';
 }
+#loading small {
+  font: 600 max(11px, 1.3vmin) 'Space Grotesk', sans-serif;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: #8fa3bd;
+}
 progress {
-  height: 4px;
+  appearance: none;
+  height: 3px;
   width: 100%;
-  accent-color: var(--red);
+  border: 0;
+  background: #ffffff14;
+}
+progress::-webkit-progress-bar {
+  background: #ffffff14;
+}
+progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #ff3a1d, #ff8a3d);
+  box-shadow: 0 0 12px #ff5a2a;
+  transition: width 0.2s;
+}
+progress::-moz-progress-bar {
+  background: linear-gradient(90deg, #ff3a1d, #ff8a3d);
 }
 #menu {
   --edge: max(6vw, env(safe-area-inset-left));

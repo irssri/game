@@ -298,3 +298,24 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+-----------------------------------------------------------
+3D characters, props and surface textures
+-----------------------------------------------------------
+
+The player robot, sentinel robot, flying forklift, rover, containers,
+crates, tanks, barriers, lights, reactor and other props in assets/*.glb,
+and the surface textures in assets/tex/, are converted and recompressed from
+the Godot third-person shooter demo:
+https://github.com/godotengine/tps-demo
+
+  All assets Copyright (c) 2018 Juan Linietsky, Fernando Miguel Calabró and
+  contributors, licensed under the Creative Commons Attribution 3.0 Unported
+  license (CC BY 3.0): https://creativecommons.org/licenses/by/3.0/
+  Material textures in the demo derive from GameTextures.com.
+
+Changes made for PROJECT OVERDRIVE: meshes were re-exported to glTF,
+animation clips renamed and resampled, vertex colours removed, occlusion,
+roughness and metal maps repacked, textures converted to WebP, geometry
+compressed with meshoptimizer, and materials retinted in the game.

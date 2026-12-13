@@ -171,5 +171,12 @@ export function createPost(renderer, scene, camera, sky) {
     grade.render(renderer)
   }
 
-  return { setSize, render }
+  // Shader variants depend on the target, so precompile against the HDR one.
+  async function compile() {
+    const previous = renderer.getRenderTarget()
+    renderer.setRenderTarget(sceneRT)
+    await renderer.compileAsync(scene, camera).catch(() => {})
+    renderer.setRenderTarget(previous)
+  }
+  return { setSize, render, compile }
 }

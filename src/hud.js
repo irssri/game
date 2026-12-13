@@ -48,31 +48,35 @@ export function createHud({ camera, player, city, mobile }, army, save, story, i
     const c = minimap
     c.clearRect(0, 0, 320, 320)
     c.save()
+    // 1.8 px per metre: the dense district reads street by street.
+    const k = 1.8,
+      edge = 141 / k
     c.translate(160, 160)
     c.rotate(-yaw)
+    c.scale(k, k)
     c.fillStyle = '#38506a'
     for (const b of city.buildings) {
       const x = b.x - player.x,
         z = b.z - player.z
-      if (Math.abs(x) < 200 && Math.abs(z) < 200) c.fillRect(x - b.w / 2, z - b.d / 2, b.w, b.d)
+      if (Math.abs(x) < 120 && Math.abs(z) < 120) c.fillRect(x - b.w / 2, z - b.d / 2, b.w, b.d)
     }
     function dot(p, color, r, reach = 0) {
       let x = p.x - player.x,
         z = p.z - player.z
       const d = Math.hypot(x, z)
-      if (d > 141) {
+      if (d > edge) {
         if (d > reach) return
-        x *= 141 / d
-        z *= 141 / d
+        x *= edge / d
+        z *= edge / d
       }
       c.beginPath()
-      c.arc(x, z, r, 0, 7)
+      c.arc(x, z, r / k, 0, 7)
       c.fillStyle = color
       c.fill()
     }
-    for (const b of story.sites) if (!save.cleared.includes(b.i)) dot(b.pos, '#cd83ff', 7, 430)
-    for (const b of story.cache) if (b.mesh.visible) dot(b.pos, '#66ffed', 6, 225)
-    for (const e of army.list) dot(e.pos, red, e.boss ? 12 : 6, 165)
+    for (const b of story.sites) if (!save.cleared.includes(b.i)) dot(b.pos, '#cd83ff', 7, 260)
+    for (const b of story.cache) if (b.mesh.visible) dot(b.pos, '#66ffed', 6, 140)
+    for (const e of army.list) dot(e.pos, red, e.boss ? 12 : 6, 110)
     if (story.target) dot(story.target, gold, 9, Infinity)
     c.restore()
     c.fillStyle = 'white'

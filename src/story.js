@@ -1,11 +1,12 @@
 import * as T from 'three'
+import { BLOCK } from './grid.js'
 const V = T.Vector3
 const strike = (x, z, waves = 2) => ({ type: 'strike', x, z, waves })
 const link = (x, z, seconds = 25) => ({ type: 'link', x, z, seconds })
 const breach = (x, z) => ({ type: 'breach', x, z })
 const boss = (x, z, name) => ({ type: 'boss', x, z, name })
 const run = (...path) => ({ type: 'run', path })
-// Coordinates use 80m blocks. The third coordinate is altitude in metres.
+// Coordinates use district blocks (see BLOCK). The third coordinate is altitude in metres.
 export const chapters = [
   [
     'First light',
@@ -186,7 +187,7 @@ export function createStory({
   const halo = new T.Mesh(new T.TorusGeometry(10, 0.16, 6, 64), basic(gold))
   marker.add(beacon, pillar, halo)
   const zone = new T.Mesh(
-    new T.RingGeometry(32, 33, 64),
+    new T.RingGeometry(20, 21, 64),
     new T.MeshBasicMaterial({ color: cyan, side: T.DoubleSide, transparent: true, opacity: 0.7 }),
   )
   zone.rotation.x = -Math.PI / 2
@@ -196,15 +197,15 @@ export function createStory({
   const token = new T.OctahedronGeometry(1.3),
     mint = basic(cyan)
   const cache = secrets.map(([x, z], i) => {
-    x = x * 80 + 40
-    z = z * 80 + 40
+    x = x * BLOCK + BLOCK / 2
+    z = z * BLOCK + BLOCK / 2
     const mesh = new T.Mesh(token, mint)
     const base = surface(x, z)
     mesh.position.set(x, base + 4, z)
     loot.add(mesh)
     return { mesh, pos: mesh.position, i, base }
   })
-  const sites = sideSites.map(([x, z], i) => ({ i, pos: new V(x * 80, 5, z * 80), tag: 'side' + i }))
+  const sites = sideSites.map(([x, z], i) => ({ i, pos: new V(x * BLOCK, 5, z * BLOCK), tag: 'side' + i }))
   const goal = new V()
   let ch,
     event,
@@ -219,7 +220,7 @@ export function createStory({
   const steps = () => chapters[save.chapter]?.slice(2)
   const level = () => save.chapter + 1
   const tagged = (tag) => army.list.filter((e) => e.tag === tag)
-  const coord = ([x, z, y]) => new V(x * 80, y, z * 80)
+  const coord = ([x, z, y]) => new V(x * BLOCK, y, z * BLOCK)
   function deploy(pos, n, tag, rank, heavy) {
     for (let i = 0; i < n; i++) {
       const mech = i < heavy
@@ -271,7 +272,7 @@ export function createStory({
     halo.rotation.x = route ? 0 : Math.PI / 2
     if (route) setRing()
     else {
-      goal.set(event.x * 80, 4, event.z * 80)
+      goal.set(event.x * BLOCK, 4, event.z * BLOCK)
       marker.position.copy(goal)
       zone.position.copy(goal)
       zone.position.y = 0.2
@@ -353,7 +354,7 @@ export function createStory({
     const force = tagged('main')
     delay -= dt
     if (type === 'link') {
-      const inside = d < 33
+      const inside = d < 21
       text = inside
         ? 'Hold uplink  ·  ' + Math.floor((100 * nTime) / event.seconds) + '%'
         : 'Enter the uplink zone'

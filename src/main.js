@@ -1,7 +1,11 @@
 import './style.css'
+import './atmosphere'
 import * as T from 'three'
 import { createHero } from './hero'
-import { createCity } from './city'
+import { createDistrict } from './district'
+import { createBackdrop } from './backdrop'
+import { loadAssets } from './assets'
+import { chapters } from './story'
 import { createWind } from './wind'
 import { createSky } from './sky'
 import { createEffects } from './effects'
@@ -28,22 +32,81 @@ try {
 }
 renderer.toneMapping = T.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.15
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = T.PCFSoftShadowMap
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(45, 1, 0.08, 1800)
 camera.rotation.order = 'YXZ'
 const audio = createAudio(),
   sound = audio.sound
+const bar = $('#loading progress')
+const status = $('#status')
+const assets = await loadAssets(renderer, (p) => {
+  bar.value = p
+  status.textContent = 'Streaming Meridian district  ' + Math.round(p * 100) + '%'
+})
+status.textContent = 'Building district'
 const sky = createSky(scene, camera, mobile, renderer),
-  city = createCity(scene),
-  hero = createHero(),
-  fx = createEffects(scene)
+  backdrop = createBackdrop(scene),
+  city = createDistrict(scene, assets, chapters),
+  hero = createHero(assets),
+  fx = createEffects(scene, assets)
 const wind = createWind(scene, camera)
+// The sun casts real shadows in a box that follows the camera.
+const sun = sky.key
+sun.castShadow = true
+sun.shadow.bias = -0.0004
+sun.shadow.normalBias = 0.04
+const shadowCam = sun.shadow.camera
+scene.add(sun.target)
+function shadowSize() {
+  const size = settings.quality === 'High' ? 4096 : mobile ? 1024 : 2048
+  if (sun.shadow.mapSize.x !== size) {
+    sun.shadow.mapSize.set(size, size)
+    sun.shadow.map?.dispose()
+    sun.shadow.map = null
+  }
+  renderer.shadowMap.enabled = settings.quality !== 'Low'
+}
+const focus = new T.Vector3(),
+  lightView = new T.Matrix4(),
+  snap = new T.Vector3()
+function placeShadow() {
+  const range = 110
+  Object.assign(shadowCam, { left: -range, right: range, top: range, bottom: -range, near: 1, far: 900 })
+  shadowCam.updateProjectionMatrix()
+  // Centre ahead of the camera and snap to whole texels to stop shimmering.
+  camera.getWorldDirection(focus)
+  focus.y = 0
+  focus.normalize().multiplyScalar(range * 0.55).add(camera.position)
+  lightView.lookAt(sky.sun, new T.Vector3(), T.Object3D.DEFAULT_UP)
+  snap.copy(focus).applyMatrix4(lightView.clone().invert())
+  const texel = (2 * range) / sun.shadow.mapSize.x
+  snap.x = Math.round(snap.x / texel) * texel
+  snap.y = Math.round(snap.y / texel) * texel
+  focus.copy(snap.applyMatrix4(lightView))
+  sun.target.position.copy(focus)
+  sun.position.copy(sky.sun).multiplyScalar(450).add(focus)
+}
 const post = createPost(renderer, scene, camera, sky)
 const buffer = new T.Vector2()
 // Low graphics draws straight to the canvas. Other levels add the cinematic pass.
 const cinematic = () => settings.quality !== 'Low'
 const player = hero.root.position
 scene.add(hero.root)
+// Character fill, as a film set would: a soft key from just off the camera so
+// the hero reads against dusk and night backdrops without lighting the city.
+const fill = new T.PointLight(0xdde6ff, 0, 9, 2)
+scene.add(fill)
+const fillDir = new T.Vector3()
+function placeFill(night) {
+  fillDir.subVectors(camera.position, player).setY(0).normalize()
+  fill.position.copy(player).addScaledVector(fillDir, 2.6)
+  fill.position.y += 2.4
+  fillDir.set(-fillDir.z, 0, fillDir.x)
+  fill.position.addScaledVector(fillDir, 1.2)
+  fill.intensity = 7 + 5 * night
+}
 let frameCount = 0,
   frameDuration = 0
 let state = 'title',
@@ -60,6 +123,7 @@ function saveSettings() {
   } catch {}
 }
 function resize() {
+  shadowSize()
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
   renderer.setPixelRatio(
@@ -74,7 +138,9 @@ function resize() {
 }
 addEventListener('resize', resize)
 resize()
+if (import.meta.env.DEV) window.__three = { renderer, scene, camera, T }
 const game = createGame({
+  assets,
   scene,
   camera,
   city,
@@ -155,8 +221,8 @@ function show(page) {
     if (!mobile) game.lock()
   }
   if (page === 'title') {
-    player.set(40, 82, 17.3)
-    hero.root.rotation.set(0, -0.45, 0)
+    player.copy(city.start)
+    hero.root.rotation.set(0, Math.PI - 0.5, 0)
     panel.innerHTML = title
     button('play', game.saved ? 'Continue' : 'Start game', start)
   } else if (page === 'pause') {
@@ -293,6 +359,9 @@ function frame(now) {
   audio.update({ ...flags, paused: state !== 'play' })
   const night = sky(state === 'title' ? t : game.time, dt, state === 'title')
   city.update(t, night)
+  backdrop.update(t, night)
+  if (renderer.shadowMap.enabled) placeShadow()
+  placeFill(night)
   wind(t, state === 'title', flags.boost && flags.flight, flags.fast, night)
   game.shade()
   if (cinematic()) post.render(t, night, sky.storm)
@@ -300,4 +369,8 @@ function frame(now) {
   $('#loading').hidden = true
   requestAnimationFrame(frame)
 }
+// Compile every material up front so the first seconds of play never hitch.
+status.textContent = 'Compiling shaders'
+if (cinematic()) await post.compile()
+else await renderer.compileAsync(scene, camera).catch(() => {})
 requestAnimationFrame(frame)

@@ -9,7 +9,7 @@ export function createSky(scene, camera, mobile, renderer) {
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.magFilter = map.minFilter = T.LinearFilter
   map.needsUpdate = true
-  const sun = new T.Vector3(0.26, 0.17, -1).normalize()
+  const sun = new T.Vector3(0.26, 0.3, -1).normalize()
   const uniforms = {
     cloud: { value: map },
     sun: { value: sun },
@@ -114,7 +114,7 @@ export function createSky(scene, camera, mobile, renderer) {
     uniforms.clock.value = t
     uniforms.night.value = night
     uniforms.rain.value = storm
-    sun.set(0.26 + 0.33 * Math.sin(phase), 0.17 + 0.09 * Math.sin(phase * 2), -1).normalize()
+    sun.set(0.26 + 0.33 * Math.sin(phase), 0.3 + 0.1 * Math.sin(phase * 2), -1).normalize()
     sky.position.copy(camera.position)
     key.position.copy(sun).multiplyScalar(4)
     key.position.y += 1.1
@@ -150,6 +150,7 @@ export function createSky(scene, camera, mobile, renderer) {
     return night
   }
   update.sun = sun
+  update.key = key
   update.storm = 0
   return update
 }

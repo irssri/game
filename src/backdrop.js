@@ -262,7 +262,8 @@ void main(){
   gl_FragColor=vec4(rgb,1.);
 }`
 
-export function createCity(scene) {
+// Low-cost skyline that surrounds the playable district and fades into haze.
+export function createBackdrop(scene) {
   const buildings = [],
     highways = []
   let seed = 87
@@ -422,7 +423,7 @@ export function createCity(scene) {
       }
     } else flat(x, y + h, z, w, d, color, kind === 2 ? 1 : kind)
   }
-  flat(0, 0, 0, 2400, 2400, 0xffffff, 5)
+  flat(0, -0.3, 0, 2400, 2400, 0xffffff, 5)
   flush()
 
   function building(x, z, w, d, h, style = 0) {
@@ -606,6 +607,8 @@ export function createCity(scene) {
         for (let sz = j; sz < j + 3; sz++) {
           const x = sx * 80 + 40,
             z = sz * 80 + 40
+          // The playable district replaces the centre of the old grid.
+          if (Math.max(Math.abs(x), Math.abs(z)) < 300) continue
           cornerLights(x, z)
           if (sx === 0 && sz === 0) building(x, z, 48, 48, 82, 1)
           else if (sx === 0 && sz >= -4 && sz < 0) {
@@ -649,103 +652,6 @@ export function createCity(scene) {
     }
   flush()
 
-  for (const s of [-1, 1])
-    for (const vertical of [true, false]) {
-      const y = vertical ? 14 : 22
-      const segment = (lat, base, along, w, h, d, color, kind = 0) => {
-        if (vertical) tower(s * 320 + lat, base, along, w, d, h, color, kind)
-        else tower(along, base, s * 480 + lat, d, w, h, color, kind)
-      }
-      highways.push({
-        x: vertical ? s * 320 : 0,
-        z: vertical ? 0 : s * 480,
-        w: vertical ? 16 : 1440,
-        d: vertical ? 1440 : 16,
-        h: y,
-      })
-      segment(0, y - 1.6, 0, 16, 1.6, 1440, steel)
-      if (vertical)
-        quad(
-          [s * 320 - 8, y - 1.6, -720],
-          [s * 320 + 8, y - 1.6, -720],
-          [s * 320 + 8, y - 1.6, 720],
-          [s * 320 - 8, y - 1.6, 720],
-          [0, -1, 0],
-          dark,
-        )
-      else
-        quad(
-          [-720, y - 1.6, s * 480 - 8],
-          [720, y - 1.6, s * 480 - 8],
-          [720, y - 1.6, s * 480 + 8],
-          [-720, y - 1.6, s * 480 + 8],
-          [0, -1, 0],
-          dark,
-        )
-      for (const side of [-1, 1]) {
-        segment(side * 7.75, y, 0, 0.5, 0.84, 1440, dark)
-        segment(side * 7.75, y + 0.6, 0, 0.6, 0.18, 1440, vertical ? red : cyan, 3)
-        segment(side * 0.19, y + 0.02, 0, 0.1, 0.01, 1440, 0xffcb62, 3)
-      }
-      for (let p = -680; p < 720; p += 80) {
-        segment(0, 0, p, 1.8, y - 2.6, 4, steel)
-        segment(0, y - 2.6, p, 14, 1, 4, dark)
-        for (const side of [-1, 1])
-          for (let i = -36; i < 40; i += 8) segment(side * 4, y + 0.02, p + i, 0.18, 0.012, 4, white)
-      }
-      flush()
-    }
-
-  // Launch deck. Recessed tracks, service hatches and inset navigation lights.
-  flat(40, 82.014, 40, 44, 44, 0x2d3a51, 1)
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 2; i++) {
-      const offset = s * (i === 0 ? 3.75 : 12)
-      flat(40 + offset, 82.028, 40, 0.76, 43, dark)
-      flat(40 + offset, 82.039, 40, 0.21, 43, 0x43637a)
-      for (let j = 18; j <= 61; j += 3) {
-        flat(40 + offset, 82.05, j, 0.15, 1.36, j % 2 === 0 ? cyan : 0x4797ae, 3)
-        flat(40 + offset + s * 0.56, 82.04, j, 0.1, 1.82, 0x8fa9b8, 3)
-      }
-    }
-    for (let i = 0; i < 18; i++) {
-      const x = 40 + s * (4.7 + i * 0.2)
-      flat(x, 82.04, 32, 0.12, i % 4 === 0 ? 1.06 : 0.68, 0xff9c44, 3)
-      flat(x, 82.04, 19, 0.12, i % 4 === 0 ? 1.06 : 0.68, 0xff9c44, 3)
-    }
-    flat(40 + s * 22, 82.033, 40, 0.34, 39, cyan, 3)
-    flat(40, 82.033, 40 + s * 22, 39, 0.34, cyan, 3)
-    for (let j = 20; j < 62; j += 4) {
-      flat(40 + s * 7.5, 82.026, j, 5, 2.86, steel, 1)
-      for (let i = 0; i < 20; i++) flat(40 + s * 7.5, 82.034, j - 0.95 + i * 0.1, 4.25, 0.046, dark)
-    }
-  }
-  for (let i = 0; i < 64; i++) {
-    const corner = (j, r) => [
-      40 + r * Math.sin((j * Math.PI) / 32),
-      82.037,
-      40 + r * Math.cos((j * Math.PI) / 32),
-    ]
-    if (i % 16 > 0)
-      quad(
-        corner(i, 2.88),
-        corner(i + 1, 2.88),
-        corner(i + 1, 2.79),
-        corner(i, 2.79),
-        [0, 1, 0],
-        0xc5dbe2,
-        3,
-      )
-    quad(
-      corner(i, 3.12),
-      corner(i + 0.17, 3.12),
-      corner(i + 0.17, 2.95),
-      corner(i, 2.95),
-      [0, 1, 0],
-      0x708795,
-      3,
-    )
-  }
   flush()
 
   function update(t, night) {

@@ -11,6 +11,8 @@ const mime = {
   '.html': 'text/html',
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
+  '.glb': 'model/gltf-binary',
+  '.webp': 'image/webp',
 }
 const http = createServer(async (req, res) => {
   try {
@@ -52,7 +54,8 @@ try {
     await page.locator('#alt').waitFor()
     if (!touch) {
       await page.keyboard.down('w')
-      await page.waitForFunction(() => document.querySelector('#alt').textContent.match(/10[01] KM\/H/))
+      // Cruise flight is 24 m/s in the district.
+      await page.waitForFunction(() => document.querySelector('#alt').textContent.match(/8[67] KM\/H/))
       await page.keyboard.up('w')
       await page.keyboard.press('p')
     } else await page.locator('#pause').tap()

@@ -3,12 +3,14 @@ import { createEnemies } from './enemies'
 import { createStory } from './story'
 import { createInput, guide, skills } from './input'
 import { createHud } from './hud'
+import { BLOCK, LIMIT } from './district'
 
 const V = T.Vector3,
   { clamp, damp } = T.MathUtils
 const red = 0xff482a,
   blue = 0x42ecff
 const file = 'overdrive.save.1'
+let origin = [0, 0, 0]
 const blank = () => ({
   xp: 0,
   chapter: 0,
@@ -16,29 +18,32 @@ const blank = () => ({
   kills: 0,
   cleared: [],
   found: [],
-  point: [40, 82, 17.3],
+  point: origin.slice(),
   time: 0,
 })
 
 function collision(city) {
   const blocks = new Map()
-  const index = (x, z) => Math.floor(x / 80) * 100 + Math.floor(z / 80)
-  for (const b of city.buildings) {
-    const key = index(b.x, b.z)
-    if (!blocks.has(key)) blocks.set(key, [])
-    blocks.get(key).push(b)
-  }
+  const index = (x, z) => Math.floor(x / BLOCK) * 1000 + Math.floor(z / BLOCK)
+  // Register each box in every grid cell it overlaps.
+  for (const b of city.buildings)
+    for (let x = Math.floor((b.x - b.w / 2) / BLOCK); x <= Math.floor((b.x + b.w / 2) / BLOCK); x++)
+      for (let z = Math.floor((b.z - b.d / 2) / BLOCK); z <= Math.floor((b.z + b.d / 2) / BLOCK); z++) {
+        const key = x * 1000 + z
+        if (!blocks.has(key)) blocks.set(key, [])
+        blocks.get(key).push(b)
+      }
   // Sample the roof under the pilot, allowing travel underneath elevated roads.
   function surface(x, z, y = Infinity, margin = 0.36) {
     let h = 0
     const buildings = blocks.get(index(x, z))
     if (buildings)
       for (const b of buildings) {
+        // Skybridges can be passed underneath.
+        if (b.y0 && y < b.y0 - 0.2) continue
         if (Math.abs(x - b.x) <= b.w * 0.5 + margin && Math.abs(z - b.z) <= b.d * 0.5 + margin)
           h = Math.max(h, b.h)
       }
-    if (Math.abs(Math.abs(x) - 320) < 8 + margin && y >= 11) h = Math.max(14, h)
-    if (Math.abs(Math.abs(z) - 480) < 8 + margin && y >= 19) h = Math.max(22, h)
     return h
   }
   function visible(a, b) {
@@ -58,6 +63,7 @@ function collision(city) {
 export function createGame(env) {
   const { scene, camera, hero, player, fx, city, mobile, settings, sound, show } = env
   const { surface, visible } = collision(city)
+  origin = city.start.toArray()
   const input = createInput(env)
   let saved = false
   const save = blank()
@@ -68,7 +74,7 @@ export function createGame(env) {
       saved = true
     }
   } catch {}
-  const army = createEnemies(scene, { player, surface, visible, hurt, kill, fx, sound })
+  const army = createEnemies(scene, { player, surface, visible, hurt, kill, fx, sound }, env.assets)
   const story = createStory({
     scene,
     player,
@@ -307,7 +313,7 @@ export function createGame(env) {
       fx.ring(player, blue, 10, 0.35)
     }
     // Sustained boost above the skyline breaks the sound barrier.
-    sonic = flying && boost && player.y >= 160 ? sonic + dt : 0
+    sonic = flying && boost && player.y >= 150 ? sonic + dt : 0
     if (!fast && sonic > 1.3) {
       sound('boom')
       fx.ring(player, blue, 90, 0.52)
@@ -319,7 +325,7 @@ export function createGame(env) {
       v.y += (k.up ? 1 : 0) - (k.down ? 1 : 0)
       if (boost && !x && !z && !k.up && !k.down) v.copy(aim)
     }
-    v.clampLength(0, 1).multiplyScalar(flying ? (fast ? 365 : boost ? 78 : 28) : boost ? 20 : 12)
+    v.clampLength(0, 1).multiplyScalar(flying ? (fast ? 150 : boost ? 56 : 24) : boost ? 13 : 7.5)
     if (
       !fast &&
       settings.guide &&
@@ -338,7 +344,7 @@ export function createGame(env) {
         const diff = bearing - yaw
         yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.min(1, dt * 3)
         pitch = damp(pitch, Math.asin(to.y), 3, dt)
-        v.copy(to).multiplyScalar(boost ? 78 : 28)
+        v.copy(to).multiplyScalar(boost ? 56 : 24)
       }
     }
     if (!diving) {
@@ -349,7 +355,7 @@ export function createGame(env) {
     const parts = Math.ceil(Math.max(1, (speed.length() * dt) / 3))
     for (let i = 0; i < parts; i++)
       for (const a of ['x', 'z']) {
-        const next = clamp(player[a] + (speed[a] * dt) / parts, -716, 716)
+        const next = clamp(player[a] + (speed[a] * dt) / parts, -LIMIT, LIMIT)
         const h = a === 'x' ? surface(next, player.z, player.y) : surface(player.x, next, player.y)
         if (h <= player.y + 0.46) player[a] = next
         else if (flying && Math.abs(speed[a]) > 4) {
@@ -359,7 +365,7 @@ export function createGame(env) {
         } else speed[a] = 0
       }
     const floor = surface(player.x, player.z, player.y)
-    player.y = clamp(player.y + speed.y * dt, floor, 305)
+    player.y = clamp(player.y + speed.y * dt, floor, 240)
     grounded = player.y <= floor + 0.01
     if (grounded) {
       if (diving || (!flying && speed.y < -27)) wave(true)
@@ -408,8 +414,7 @@ export function createGame(env) {
     return nearest
   }
   function shootBlast() {
-    const from = chest.clone().addScaledVector(right, 0.39).addScaledVector(aim, 0.72)
-    from.y += 0.28
+    const from = hero.muzzle(new V()).addScaledVector(aim, 0.45)
     const prop = !target && choose(fx.props, 110, 0.993)
     const to = (target || prop)?.pos.clone() || from.clone().addScaledVector(aim, 125)
     if (!target && !prop) {
@@ -586,8 +591,8 @@ export function createGame(env) {
         : flying
           ? 'WASD   Move     /     Space   Rise     /     C   Dive     /     Shift   Boost'
           : 'F   Launch     /     WASD   Move     /     Mouse   Look'
-    else if (player.y >= 304 || Math.max(Math.abs(player.x), Math.abs(player.z)) >= 715)
-      hint = 'City perimeter'
+    else if (player.y >= 239 || Math.max(Math.abs(player.x), Math.abs(player.z)) >= LIMIT - 1)
+      hint = 'District perimeter'
     hud.update(dt, {
       yaw,
       target,
@@ -619,6 +624,7 @@ export function createGame(env) {
       ' of 8 patrols defeated</p>'
     )
   }
+  if (import.meta.env.DEV) window.__army = { army, player, V }
   return {
     shade,
     step,
